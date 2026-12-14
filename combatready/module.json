@@ -1,0 +1,32 @@
+{
+  "id": "combatready",
+  "title": "Combat Ready!",
+  "description": "Combat Ready! — Foundry VTT V14 Edition",
+  "version": "6.0.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14"
+  },
+  "esmodules": [
+    "combatready.js"
+  ],
+  "styles": [
+    "combatready.css"
+  ],
+  "languages": [
+    { "lang": "en", "name": "English", "path": "lang/en.json" },
+    { "lang": "fr", "name": "Français", "path": "lang/fr.json" },
+    { "lang": "it", "name": "Italiano", "path": "lang/it.json" },
+    { "lang": "ja", "name": "日本語", "path": "lang/ja.json" },
+    { "lang": "ko", "name": "한국어", "path": "lang/ko.json" },
+    { "lang": "nl", "name": "Nederlands", "path": "lang/nl.json" },
+    { "lang": "pt-BR", "name": "Português (Brasil)", "path": "lang/pt-BR.json" },
+    { "lang": "zh-SHAN", "name": "中文（陕西）", "path": "lang/zh-SHAN.json" }
+  ],
+  "socket": true,
+  "relationships": {
+    "requires": [
+      { "id": "socketlib", "type": "module" }
+    ]
+  }
+}
