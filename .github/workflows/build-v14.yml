@@ -46,8 +46,8 @@ jobs:
           const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
           if (manifest.id !== "combatready") throw new Error("Unexpected module ID");
           manifest.url = "https://github.com/woopseg/CR_5.0.2_Fix_new";
-          manifest.manifest = "https://raw.githubusercontent.com/woopseg/CR_5.0.2_Fix_new/main/module.json";
-          manifest.download = "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.zip";
+          manifest.manifest = "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.json";
+          manifest.download = `https://github.com/woopseg/CR_5.0.2_Fix_new/releases/download/v${manifest.version}/module.zip`;
           manifest.bugs = "https://github.com/woopseg/CR_5.0.2_Fix_new/issues";
           manifest.compatibility = { minimum: "14", verified: "14" };
           fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
