@@ -1,4 +1,4 @@
-name: Build Combat Ready V14
+name: Build and Release Combat Ready V14
 
 on:
   push:
@@ -13,67 +13,143 @@ permissions:
   contents: write
 
 concurrency:
-  group: combatready-v14-package
+  group: combatready-v14-release
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Download original 5.0.2 package and apply V14 adaptation
+      - name: Download original package and apply V14 adaptation
         shell: bash
         run: |
           set -euo pipefail
 
           SOURCE_URL="https://github.com/Teshynil/combatready/releases/download/5.0.2/combatready-v5.0.2.zip"
-          mkdir -p .build dist
+          mkdir -p .build/source .build/release
+
           curl --fail --location --retry 3 --retry-all-errors "$SOURCE_URL" -o .build/original.zip
           unzip -tq .build/original.zip
-          unzip -q .build/original.zip -d .build
+          unzip -q .build/original.zip -d .build/source
 
-          test -f .build/combatready/module.json
-          node -e "const m=require('./.build/combatready/module.json'); if(m.id!=='combatready'||m.version!=='5.0.2') process.exit(1)"
+          test -f .build/source/combatready/module.json
+          node -e "const m=require('./.build/source/combatready/module.json'); if(m.id!=='combatready'||m.version!=='5.0.2') process.exit(1)"
 
           base64 --decode v14/patches/combatready-v14.patch.gz.b64 | gzip -d > .build/combatready-v14.patch
           echo "c4ca15c856a55429a9c50f18f05216875bb144717b7164bc7048750407016a3e  .build/combatready-v14.patch" | sha256sum --check
-          patch --batch --forward --fuzz=0 -p1 -d .build < .build/combatready-v14.patch
+          patch --batch --forward --fuzz=0 -p1 -d .build/source < .build/combatready-v14.patch
 
-      - name: Validate module
+      - name: Publish module source tree at repository root
         shell: bash
         run: |
           set -euo pipefail
-          cd .build/combatready
 
-          node -e "const m=require('./module.json'); if(m.id!=='combatready'||m.version!=='6.0.0'||m.compatibility.minimum!=='14'||m.compatibility.verified!=='14') process.exit(1)"
-          find . -name '*.js' -print0 | while IFS= read -r -d '' f; do node --check "$f"; done
-          find . -name '*.json' -print0 | while IFS= read -r -d '' f; do node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f"; done
+          test -f .build/source/combatready/module.json
+          rsync -a --delete             --exclude='.git/'             --exclude='.github/'             --exclude='v14/'             --exclude='.build/'             --exclude='README.md'             .build/source/combatready/ ./
 
-          for f in combatready.js combatready.css module/hooks.js module/combatReady.js module/settings.js module/animations.js module/api.js module/timers.js templates/animations_settings.html templates/sound_settings.html templates/timers_settings.html fonts/BMDOHYEON_ttf.ttf fonts/BMHANNAPro.ttf fonts/GenShinGothic-Bold.ttf sounds/acksound_pin.ogg sounds/expiresound_dundundun.ogg sounds/nextup_storm.ogg graphics/chevron.png graphics/stopwatch.png; do
+          cat > README.md <<'EOF'
+          # Combat Ready! — Foundry VTT V14 Edition
+
+          V14 adaptation of Combat Ready!, preserving the original package ID `combatready`.
+
+          ## Installation
+          In Foundry VTT, install this module using the manifest URL shown in the repository's **Releases** section. The release contains `module.json` and `module.zip`.
+
+          ## Changes in 6.0.0
+          - V14-compatible audio playback and dialog handling.
+          - Corrected debounce handling and combat-end / empty-combatant states.
+          - Updated access to Foundry's combat collection and namespaced APIs.
+          - Replaced the ColorSettings dependency with native color controls.
+          - Preserved the original module ID, setting namespace, languages, templates, fonts, graphics, and sounds.
+
+          ## Credits
+          Based on Combat Ready! by Teshynil. Original author credits and asset notices are retained in the source files.
+          EOF
+
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = "module.json";
+          const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
+          if (manifest.id !== "combatready") throw new Error("Unexpected module ID");
+          manifest.version = "6.0.0";
+          manifest.url = "https://github.com/woopseg/CR_5.0.2_Fix_new";
+          manifest.manifest = "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.json";
+          manifest.download = "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.zip";
+          manifest.bugs = "https://github.com/woopseg/CR_5.0.2_Fix_new/issues";
+          manifest.compatibility = { minimum: "14", verified: "14" };
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
+          NODE
+
+          VERSION="$(node -p "require('./module.json').version")"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Validate complete module
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node -e "const m=require('./module.json'); if(m.id!=='combatready'||m.version!=='6.0.0'||m.compatibility.minimum!=='14'||m.compatibility.verified!=='14'||!m.manifest||!m.download) process.exit(1)"
+          find . -path './.git' -prune -o -path './.github' -prune -o -path './.build' -prune -o -name '*.js' -type f -print0 | while IFS= read -r -d '' f; do node --check "$f"; done
+          find . -path './.git' -prune -o -path './.github' -prune -o -path './.build' -prune -o -name '*.json' -type f -print0 | while IFS= read -r -d '' f; do node -e "JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'))" "$f"; done
+
+          for f in module.json combatready.js combatready.css module/hooks.js module/combatReady.js module/settings.js module/animations.js module/api.js module/timers.js templates/animations_settings.html templates/sound_settings.html templates/timers_settings.html fonts/BMDOHYEON_ttf.ttf fonts/BMHANNAPro.ttf fonts/GenShinGothic-Bold.ttf sounds/acksound_pin.ogg sounds/expiresound_dundundun.ogg sounds/nextup_storm.ogg graphics/chevron.png graphics/stopwatch.png; do
             test -s "$f"
           done
 
-      - name: Package module
+          find . -path './.git' -prune -o -path './.github' -prune -o -path './.build' -prune -o -type f -print | sort > .build/source-file-list.txt
+
+      - name: Create Foundry package ZIP
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          (cd .build && zip -X -qr "$GITHUB_WORKSPACE/dist/CombatReady-V14-6.0.0.zip" combatready)
-          unzip -tq dist/CombatReady-V14-6.0.0.zip
-          sha256sum dist/CombatReady-V14-6.0.0.zip
+          mkdir -p .build/release
+          zip -X -qr ".build/release/module.zip" \
+            -x ".git/*" ".github/*" "v14/*" ".build/*" "dist/*" \
+            .
+          unzip -tq ".build/release/module.zip"
+          cp module.json ".build/release/module.json"
+          sha256sum .build/release/module.zip .build/release/module.json
 
-      - name: Commit distributable package
+      - name: Commit full module file tree
+        id: publish-tree
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/CombatReady-V14-6.0.0.zip
-          if git diff --cached --quiet; then
-            echo "Package is unchanged."
-            exit 0
+
+          git add -A -- .
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish Combat Ready V14 source tree"
+            git push origin HEAD:main
           fi
-          git commit -m "Build Combat Ready V14 6.0.0 package"
-          git push origin HEAD:main
+
+          echo "target_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          NOTES_FILE="CHANGELOG-V14.md"
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE="README.md"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" .build/release/module.zip .build/release/module.json --clobber
+            gh release edit "$TAG" --title "Combat Ready! V${VERSION} — Foundry VTT V14" --notes-file "$NOTES_FILE" --latest
+          else
+            gh release create "$TAG" .build/release/module.zip .build/release/module.json \
+              --title "Combat Ready! V${VERSION} — Foundry VTT V14" \
+              --notes-file "$NOTES_FILE" \
+              --target "${{ steps.publish-tree.outputs.target_sha }}" \
+              --latest
+          fi
