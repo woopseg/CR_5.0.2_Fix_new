@@ -89,6 +89,6 @@
   },
   "url": "https://github.com/woopseg/CR_5.0.2_Fix_new",
   "license": "https://github.com/Teshynil/combatready/blob/5.0.2/LICENSE",
-  "manifest": "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.json",
+  "manifest": "https://raw.githubusercontent.com/woopseg/CR_5.0.2_Fix_new/main/module.json",
   "download": "https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.zip"
 }
