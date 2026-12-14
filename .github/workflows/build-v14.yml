@@ -107,10 +107,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .build/release
-          zip -X -qr ".build/release/module.zip" \
-            -x ".git/*" ".github/*" "v14/*" ".build/*" "dist/*" \
-            .
+          mkdir -p .build/release .build/package
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='v14/' \
+            --exclude='.build/' \
+            --exclude='dist/' \
+            ./ .build/package/
+          (cd .build/package && zip -X -qr "$GITHUB_WORKSPACE/.build/release/module.zip" *)
           unzip -tq ".build/release/module.zip"
           cp module.json ".build/release/module.json"
           sha256sum .build/release/module.zip .build/release/module.json
