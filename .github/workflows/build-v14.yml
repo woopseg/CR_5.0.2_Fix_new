@@ -155,6 +155,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${VERSION}"
+          git tag -f "$TAG" "${{ steps.publish-tree.outputs.target_sha }}"
+          git push --force origin "refs/tags/$TAG"
           NOTES_FILE="CHANGELOG-V14.md"
           if [ ! -f "$NOTES_FILE" ]; then
             NOTES_FILE="README.md"
