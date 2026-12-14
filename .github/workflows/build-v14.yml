@@ -1,0 +1,79 @@
+name: Build Combat Ready V14
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "v14/patches/**"
+      - ".github/workflows/build-v14.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: combatready-v14-package
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download original 5.0.2 package and apply V14 adaptation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE_URL="https://github.com/Teshynil/combatready/releases/download/5.0.2/combatready-v5.0.2.zip"
+          mkdir -p .build dist
+          curl --fail --location --retry 3 --retry-all-errors "$SOURCE_URL" -o .build/original.zip
+          unzip -tq .build/original.zip
+          unzip -q .build/original.zip -d .build
+
+          test -f .build/combatready/module.json
+          node -e "const m=require('./.build/combatready/module.json'); if(m.id!=='combatready'||m.version!=='5.0.2') process.exit(1)"
+
+          base64 --decode v14/patches/combatready-v14.patch.gz.b64 | gzip -d > .build/combatready-v14.patch
+          echo "c4ca15c856a55429a9c50f18f05216875bb144717b7164bc7048750407016a3e  .build/combatready-v14.patch" | sha256sum --check
+          patch --batch --forward --fuzz=0 -p1 -d .build < .build/combatready-v14.patch
+
+      - name: Validate module
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd .build/combatready
+
+          node -e "const m=require('./module.json'); if(m.id!=='combatready'||m.version!=='6.0.0'||m.compatibility.minimum!=='14'||m.compatibility.verified!=='14') process.exit(1)"
+          find . -name '*.js' -print0 | while IFS= read -r -d '' f; do node --check "$f"; done
+          find . -name '*.json' -print0 | while IFS= read -r -d '' f; do node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f"; done
+
+          for f in combatready.js combatready.css module/hooks.js module/combatReady.js module/settings.js module/animations.js module/api.js module/timers.js templates/animations_settings.html templates/sound_settings.html templates/timers_settings.html fonts/BMDOHYEON_ttf.ttf fonts/BMHANNAPro.ttf fonts/GenShinGothic-Bold.ttf sounds/acksound_pin.ogg sounds/expiresound_dundundun.ogg sounds/nextup_storm.ogg graphics/chevron.png graphics/stopwatch.png; do
+            test -s "$f"
+          done
+
+      - name: Package module
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          (cd .build && zip -X -qr "$GITHUB_WORKSPACE/dist/CombatReady-V14-6.0.0.zip" combatready)
+          unzip -tq dist/CombatReady-V14-6.0.0.zip
+          sha256sum dist/CombatReady-V14-6.0.0.zip
+
+      - name: Commit distributable package
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/CombatReady-V14-6.0.0.zip
+          if git diff --cached --quiet; then
+            echo "Package is unchanged."
+            exit 0
+          fi
+          git commit -m "Build Combat Ready V14 6.0.0 package"
+          git push origin HEAD:main
