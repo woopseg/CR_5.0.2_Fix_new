@@ -1,0 +1,3 @@
+# Local and CI build output
+.build/
+dist/

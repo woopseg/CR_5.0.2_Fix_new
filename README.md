@@ -3,7 +3,10 @@
 V14 adaptation of Combat Ready!, preserving the original package ID `combatready`.
 
 ## Installation
-In Foundry VTT, install this module using the manifest URL shown in the repository's **Releases** section. The release contains `module.json` and `module.zip`.
+- Manifest: https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.json
+- Package: https://github.com/woopseg/CR_5.0.2_Fix_new/releases/latest/download/module.zip
+
+Install via Foundry's **Install Module** dialog using the manifest URL above.
 
 ## Changes in 6.0.0
 - V14-compatible audio playback and dialog handling.
