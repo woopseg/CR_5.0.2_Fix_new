@@ -31,6 +31,7 @@ jobs:
           set -euo pipefail
 
           SOURCE_URL="https://github.com/Teshynil/combatready/releases/download/5.0.2/combatready-v5.0.2.zip"
+          rm -rf .build
           mkdir -p .build/source .build/release
 
           curl --fail --location --retry 3 --retry-all-errors "$SOURCE_URL" -o .build/original.zip
